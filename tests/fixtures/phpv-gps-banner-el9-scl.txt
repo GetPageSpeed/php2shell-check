@@ -1,0 +1,2 @@
+PHP 8.2.30 (cli)
+Built by GetPageSpeed LLC (8.2.30-1.el9)

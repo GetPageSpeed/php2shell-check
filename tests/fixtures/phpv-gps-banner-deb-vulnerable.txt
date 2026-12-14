@@ -1,0 +1,3 @@
+PHP 7.4.33 (cli)
+Copyright (c) The PHP Group
+Built by GetPageSpeed LLC (1:7.4.33-30+gps1+deb11+stable.11)

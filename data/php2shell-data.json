@@ -1,5 +1,5 @@
 {
-  "updated": "2026-10-30",
+  "updated": "2026-11-05",
   "cves": [
     "CVE-2026-109618",
     "CVE-2026-109619"
@@ -9,14 +9,15 @@
     "8.2": "8.2.35",
     "8.3": "8.3.36",
     "8.4": "8.4.27",
-    "8.5": "8.5.12"
+    "8.5": "8.5.12",
+    "8.6": "8.6.0"
   },
   "rules": [
     {
       "id": "gps-el7-scl",
       "vendor": "GetPageSpeed (CentOS 7, software collection)",
       "type": "rpm",
-      "name": "^php(54|56|70|71|72|73|74|80|81|82|83|84|85)-php(-[a-z0-9_-]+)?$",
+      "name": "^php(54|56|70|71|72|73|74|80|81|82|83|84|85|86)-php(-[a-z0-9_-]+)?$",
       "release": "^\\d+\\.el7$",
       "fixed": {
         "5.4.45": "5.4.45-20.el7",
@@ -28,10 +29,11 @@
         "7.4.33": "7.4.33-32.el7",
         "8.0.30": "8.0.30-24.el7",
         "8.1": "8.1.34-7.el7",
-        "8.2": "8.2.35-2.el7",
-        "8.3": "8.3.36-2.el7",
-        "8.4": "8.4.27-3.el7",
-        "8.5": "8.5.12-1.el7"
+        "8.2": "8.2.35-1.el7",
+        "8.3": "8.3.36-1.el7",
+        "8.4": "8.4.27-1.el7",
+        "8.5": "8.5.12-1.el7",
+        "8.6": "8.6.0-1.el7"
       },
       "fix": "yum -y install https://extras.getpagespeed.com/release-latest.rpm\nyum upgrade '{scl}-php*'\nsystemctl restart {scl}-php-fpm"
     },
@@ -47,14 +49,15 @@
         "7.0.33": "7.0.33-43.el7",
         "7.1.33": "7.1.33-35.el7",
         "7.2.34": "7.2.34-30.el7",
-        "7.3.33": "7.3.33-25.el7",
-        "7.4.33": "7.4.33-33.el7",
+        "7.3.33": "7.3.33-23.el7",
+        "7.4.33": "7.4.33-32.el7",
         "8.0.30": "8.0.30-22.el7",
         "8.1": "8.1.34-7.el7",
-        "8.2": "8.2.35-2.el7",
-        "8.3": "8.3.36-2.el7",
+        "8.2": "8.2.35-1.el7",
+        "8.3": "8.3.36-1.el7",
         "8.4": "8.4.27-1.el7",
-        "8.5": "8.5.12-1.el7"
+        "8.5": "8.5.12-1.el7",
+        "8.6": "8.6.0-1.el7"
       },
       "fix": "yum -y install https://extras.getpagespeed.com/release-latest.rpm\nyum --enablerepo=getpagespeed-extras-php{nodot} upgrade 'php-*'\nsystemctl restart php-fpm"
     },
@@ -66,8 +69,8 @@
       "release": "^\\d+\\.el6$",
       "fixed": {
         "5.3.3": "5.3.3-51.el6",
-        "7.0.33": "7.0.33-49.el6",
-        "7.1.33": "7.1.33-40.el6"
+        "7.0.33": "7.0.33-43.el6",
+        "7.1.33": "7.1.33-35.el6"
       },
       "fix": "yum -y install https://extras.getpagespeed.com/release-latest.rpm\nyum --enablerepo=getpagespeed-extras-php{nodot} upgrade 'php*'\nservice php-fpm restart; service httpd restart"
     },
@@ -115,6 +118,55 @@
       "verdict": "vulnerable",
       "note": "CentOS 6 is end-of-life and its stock PHP 5.3.3 will never get this fix. The GetPageSpeed base repository replaces it in place with a patched 5.3.3 (same package names and extensions).",
       "fix": "yum -y install https://extras.getpagespeed.com/release-latest.rpm\nyum upgrade 'php*'\nservice php-fpm restart; service httpd restart"
+    },
+    {
+      "id": "gps-el8-scl",
+      "vendor": "GetPageSpeed (EL8, software collection)",
+      "type": "rpm",
+      "name": "^php(56|70|71)-php(-[a-z0-9_-]+)?$",
+      "release": "^\\d+\\.el8$",
+      "fixed": {
+        "5.6.40": "5.6.40-43.el8",
+        "7.0.33": "7.0.33-45.el8",
+        "7.1.33": "7.1.33-35.el8"
+      },
+      "note": "Drop-in compatible with Remi's php56, php70 and php71 collections for EL8. Free to install; commercial production use requires GetPageSpeed Ultra, or GetPageSpeed Fleet for servers that host client websites.",
+      "fix": "sudo dnf -y install https://extras.getpagespeed.com/release-latest.rpm\nsudo dnf update '{scl}-php*'\nsudo systemctl restart {scl}-php-fpm\n# Details: https://www.getpagespeed.com/server-setup/php/php2shell-on-almalinux"
+    },
+    {
+      "id": "gps-el8-base",
+      "vendor": "GetPageSpeed (EL8, base-name packages)",
+      "type": "rpm",
+      "name": "^php(-[a-z0-9_-]+)?$",
+      "release": "^\\d+\\.el8$",
+      "fixed": {
+        "7.3.33": "7.3.33-23.el8",
+        "7.4.33": "7.4.33-32.el8"
+      },
+      "note": "Drop-in compatible with Remi's php:remi-7.3 and php:remi-7.4 module streams for EL8. Free to install; commercial production use requires GetPageSpeed Ultra, or GetPageSpeed Fleet for servers that host client websites.",
+      "fix": "sudo dnf -y install https://extras.getpagespeed.com/release-latest.rpm\nsudo dnf config-manager --enable getpagespeed-extras-php{nodot}\nsudo dnf update 'php*'\nsudo systemctl restart php-fpm"
+    },
+    {
+      "id": "gps-el9-php56",
+      "vendor": "php56 collection on EL9 (GetPageSpeed or Raven)",
+      "type": "rpm",
+      "name": "^php56-php(-[a-z0-9_-]+)?$",
+      "release": "^\\d+\\.el9$",
+      "fixed": {
+        "5.6.40": "5.6.40-43.el9"
+      },
+      "note": "Raven's EL9 php56 (last built 5.6.40-38.el9 in 2023) has no fix. The GetPageSpeed 5.6.40-49.el9 build replaces it in place with the same package names. Free to install; commercial production use requires GetPageSpeed Ultra, or GetPageSpeed Fleet for servers that host client websites.",
+      "fix": "sudo dnf -y install https://extras.getpagespeed.com/release-latest.rpm\nsudo dnf update '{scl}-php*'\nsudo systemctl restart {scl}-php-fpm\n# Details: https://www.getpagespeed.com/server-setup/php/php2shell-on-almalinux"
+    },
+    {
+      "id": "remi-el8-scl-eol",
+      "vendor": "Remi (EL8)",
+      "type": "rpm",
+      "name": "^php(56|70|71)-php(-[a-z0-9_-]+)?$",
+      "release": "\\.el8\\.remi$",
+      "verdict": "vulnerable",
+      "note": "Remi published no PHP2Shell backport for php56, php70 or php71 on EL8. The GetPageSpeed EL8 builds use the same package names, so a plain dnf update replaces them in place.",
+      "fix": "sudo dnf -y install https://extras.getpagespeed.com/release-latest.rpm\nsudo dnf update '{scl}-php*'\nsudo systemctl restart {scl}-php-fpm\n# Details: https://www.getpagespeed.com/server-setup/php/php2shell-on-almalinux"
     },
     {
       "id": "remi-el8plus-eol",
@@ -373,7 +425,7 @@
       "name": "^php72-php(-[a-z0-9_-]+)?$",
       "release": "^\\d+\\.amzn2$",
       "fixed": {
-        "7.2": "7.2.34-33.amzn2"
+        "7.2": "7.2.34-30.amzn2"
       },
       "fix": "sudo yum -y install https://extras.getpagespeed.com/release-latest.rpm\nsudo yum -y update getpagespeed-extras-release\nsudo amazon-linux-extras install -y epel\nsudo yum upgrade 'php72-php*'\nsudo systemctl restart php72-php-fpm\n# Details: https://www.getpagespeed.com/server-setup/php/php2shell-on-amazon-linux-2"
     },
@@ -385,7 +437,7 @@
       "release": "^\\d+\\.amzn2$",
       "upstream": "^7\\.2\\.",
       "fixed": {
-        "7.2": "7.2.34-33.amzn2"
+        "7.2": "7.2.34-30.amzn2"
       },
       "note": "AWS has no fix for the php7.2 extras topic. The GetPageSpeed 7.2.34-33.amzn2 build upgrades it in place. Free to install; commercial production use requires GetPageSpeed Ultra, or GetPageSpeed Fleet for servers that host client websites.",
       "fix": "sudo yum -y install https://extras.getpagespeed.com/release-latest.rpm\nsudo yum -y update getpagespeed-extras-release\nsudo amazon-linux-extras install -y epel\nsudo yum --enablerepo=getpagespeed-extras-php72 upgrade 'php-*'\nsudo systemctl restart php-fpm\n# Details: https://www.getpagespeed.com/server-setup/php/php2shell-on-amazon-linux-2"
@@ -397,7 +449,7 @@
       "name": "^php74-php(-[a-z0-9_-]+)?$",
       "release": "^\\d+\\.amzn2$",
       "fixed": {
-        "7.4": "7.4.33-40.amzn2"
+        "7.4": "7.4.33-32.amzn2"
       },
       "fix": "sudo yum -y install https://extras.getpagespeed.com/release-latest.rpm\nsudo yum -y update getpagespeed-extras-release\nsudo amazon-linux-extras install -y epel\nsudo yum upgrade 'php74-php*'\nsudo systemctl restart php74-php-fpm\n# Details: https://www.getpagespeed.com/server-setup/php/php2shell-on-amazon-linux-2"
     },
@@ -409,7 +461,7 @@
       "release": "^\\d+\\.amzn2$",
       "upstream": "^7\\.4\\.",
       "fixed": {
-        "7.4": "7.4.33-40.amzn2"
+        "7.4": "7.4.33-32.amzn2"
       },
       "note": "AWS has no fix for the php7.4 extras topic. The GetPageSpeed 7.4.33-40.amzn2 build upgrades it in place, and is a drop-in upgrade for Remi's remi-php74 packages. Free to install; commercial production use requires GetPageSpeed Ultra, or GetPageSpeed Fleet for servers that host client websites.",
       "fix": "sudo yum -y install https://extras.getpagespeed.com/release-latest.rpm\nsudo yum -y update getpagespeed-extras-release\nsudo amazon-linux-extras install -y epel\nsudo yum --enablerepo=getpagespeed-extras-php74 upgrade 'php-*'\nsudo systemctl restart php-fpm\n# Details: https://www.getpagespeed.com/server-setup/php/php2shell-on-amazon-linux-2"
@@ -447,7 +499,7 @@
     },
     {
       "id": "gps-deb",
-      "vendor": "GetPageSpeed (Ubuntu 20.04/18.04, Debian 10)",
+      "vendor": "GetPageSpeed (Ubuntu 20.04/18.04, Debian 11/10)",
       "type": "deb",
       "name": "^(php\\d\\.\\d|libapache2-mod-php\\d\\.\\d)(-[a-z0-9_-]+)?$",
       "release": "\\+gps\\d+\\+",
@@ -462,7 +514,7 @@
         "8.4.27": "8.4.27-1+gps1"
       },
       "note": "Free to install; commercial production use requires GetPageSpeed Ultra, or GetPageSpeed Fleet for servers that host client websites.",
-      "fix": "wget https://extras.getpagespeed.com/release-latest.deb\nsudo apt install ./release-latest.deb\nsudo apt update && sudo apt upgrade 'php{branch}-*'\nsudo systemctl restart php{branch}-fpm"
+      "fix": "wget https://extras.getpagespeed.com/release-latest.deb\nsudo apt install ./release-latest.deb\nsudo apt update && sudo apt install --only-upgrade 'php{branch}-*'\nsudo systemctl restart php{branch}-fpm"
     },
     {
       "id": "ubuntu",
@@ -499,7 +551,7 @@
         "8.1.34": "8.1.34-9"
       },
       "eol_note": "As of October 25, 2026 the Surý packages for this branch had no confirmed PHP2Shell entry in their changelog. Check apt changelog for CVE-2026-109618, or move to PHP 8.2 or newer.",
-      "fix": "sudo apt update\nsudo apt install --only-upgrade $(dpkg -l 'php*' | awk '/^ii/{print $2}')\nsudo systemctl restart 'php*-fpm.service' apache2\n# Ubuntu 20.04/18.04 and Debian 10 are no longer built by the PPA. Use the GetPageSpeed build instead:\n# wget https://extras.getpagespeed.com/release-latest.deb && sudo apt install ./release-latest.deb && sudo apt update && sudo apt upgrade 'php*'"
+      "fix": "sudo apt update\nsudo apt install --only-upgrade $(dpkg -l 'php*' | awk '/^ii/{print $2}')\nsudo systemctl restart 'php*-fpm.service' apache2\n# Ubuntu 20.04/18.04 and Debian 10 are no longer built by the PPA. Use the GetPageSpeed build instead:\n# wget https://extras.getpagespeed.com/release-latest.deb && sudo apt install ./release-latest.deb && sudo apt update && sudo apt install --only-upgrade 'php*'"
     },
     {
       "id": "debian",

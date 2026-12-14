@@ -36,6 +36,69 @@
     return c && c[key] ? c[key] : CAMPAIGN_DEFAULTS[key];
   }
 
+  // Every string the checker shows goes through t(): DATA.i18n (a page's catalogue,
+  // js.* keys, e.g. inc/i18n/phpaftershell.en.php) in the page's language, else
+  // the English below, which /php2shell (no catalogue) renders as it always did.
+  // Placeholders are {{ name }}, the syntax of the catalogue; commands and
+  // versions are values, so a translation cannot touch them.
+  // PhpAfterShellPageTest keeps this map equal to the English catalogue.
+  var EN = {
+    'js.headline.vulnerable': 'Vulnerable: patch this server now',
+    'js.headline.unknown': 'Cannot confirm the fix',
+    'js.headline.patched': 'Patched against {{ name }}',
+    'js.headline.none': 'No PHP packages found',
+    'js.badge.vulnerable': 'Vulnerable',
+    'js.badge.unknown': 'Unconfirmed',
+    'js.badge.patched': 'Patched',
+    'js.finding.vendor': '{{ vendor }}.',
+    'js.finding.fixed_in': 'First fixed build: {{ build }}.',
+    'js.finding.fix_label': 'Fix',
+    'js.note.predates': 'PHP {{ version }} predates the fix.',
+    'js.note.fixed_upstream': 'PHP {{ version }} carries the upstream fix (first fixed: {{ fixed }}).',
+    'js.note.ancient': 'PHP {{ version }} is older than every branch the advisories assessed and has had no security fixes for years. Treat it as compromised-ready and replace it.',
+    'js.note.unreadable': 'Could not read a PHP version from this line.',
+    'js.note.phpv_eol': 'PHP {{ branch }} got no upstream fix, so this build is vulnerable unless your vendor backported it, and {{ phpv }} cannot show that. Paste your package list ({{ rpm }} or {{ dpkg }}) for a definite answer.',
+    'js.note.phpv_vulnerable': 'Upstream PHP {{ version }} is vulnerable (fixed in {{ fixed }}), but distributions backport the fix without changing this number. Paste your package list ({{ rpm }} or {{ dpkg }}) for a definite answer.',
+    'js.note.eol': 'PHP {{ branch }} got no upstream release with the fix.',
+    'js.note.upstream_predates': 'Upstream {{ version }} predates the fix ({{ fixed }}).',
+    'js.note.no_rule': 'This package comes from a vendor we have no rule for yet, so only its changelog can say whether the fix was backported: {{ rpm }} (or {{ apt }}).',
+    'js.note.banner': 'Judged from the build release in the {{ phpv }} banner ({{ build }}).',
+    'js.note.banner_shapes': 'The banner cannot tell the php package from a software collection, so the stricter threshold applies.',
+    'js.note.gps_built': 'This binary was built by GetPageSpeed: run {{ command }} to see its release.',
+    'js.result.none': 'Paste the output of one of the commands above. The checker reads rpm, dpkg, apk and php -v output.',
+    'js.result.after_patched': 'Restart every PHP process after patching (php-fpm, httpd, lsphp), or old workers keep running vulnerable code.',
+    'js.result.after': 'After upgrading, restart every PHP process (php-fpm, httpd, lsphp) and run the check again.',
+    'js.url.vulnerable_eol': 'The site advertises PHP {{ version }}. Branch {{ branch }} got no upstream fix, so it is exposed unless the host installed a vendor backport (GetPageSpeed for CentOS 7, Debian LTS, Ubuntu Pro, cPanel, CloudLinux and others).',
+    'js.url.vulnerable': 'The site advertises PHP {{ version }}, which predates the upstream fix ({{ fixed }}). It is vulnerable unless the distribution backported the fix without changing the version number.',
+    'js.url.fixed': 'The site advertises PHP {{ version }}, which carries the upstream fix. Headers can come from a CDN or one backend only, so still check every server with the package checker.',
+    'js.url.unknown_version': 'The site advertises PHP {{ version }}, a version the advisories do not cover. Treat it as unpatched.',
+    'js.url.hidden': 'The site runs PHP but hides its version. That is good hygiene, not protection: check the server itself with the package checker.',
+    'js.url.no_signal': 'Nothing in the response identifies PHP. The site may not use it, or a proxy may strip the headers. Check the server itself to be sure.',
+    'js.url.title.vulnerable_version': 'Exposed version looks vulnerable',
+    'js.url.title.fixed_version': 'Exposed version is fixed upstream',
+    'js.url.title.unknown_version': 'Unrecognised PHP version',
+    'js.url.title.hidden': 'PHP version hidden',
+    'js.url.title.no_signal': 'No PHP signature found',
+    'js.url.title.other': 'Result',
+    'js.url.evidence': 'Evidence: ',
+    'js.url.checking': 'Checking…',
+    'js.fail.title.unreachable': 'We could not reach that address',
+    'js.fail.title.invalid_url': 'That address cannot be scanned',
+    'js.fail.title.rate_limited': 'Too many scans right now',
+    'js.fail.title.other': 'Check did not run',
+    'js.fail.packages_instead': 'Check the server itself instead. Run one command on it and paste the output: it works behind a firewall, nothing leaves your browser, and it sees distro backports that a scan cannot.',
+    'js.fail.button': 'Check my packages instead',
+    'js.fail.network': 'The request failed. Check your connection and try again.'
+  };
+  var I18N = DATA.i18n || {};
+
+  function t(key, vars) {
+    var text = typeof I18N[key] === 'string' ? I18N[key] : EN[key];
+    return text.replace(/\{\{\s*(\w+)\s*\}\}/g, function (whole, name) {
+      return vars && Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : whole;
+    });
+  }
+
   function gpsTrack(evt, params) {
     if (!window.gtag) { return; }
     try { gtag('event', evt, Object.assign({ tool: campaignOf(DATA, 'tool') }, params || {})); } catch (e) {}
@@ -88,6 +151,11 @@
   // ---------- parsing ----------
   var ARCH = /\.(x86_64|aarch64|noarch|i686|i386|ppc64le|s390x|src)$/;
 
+  function debPackage(name, version, raw) {
+    var full = version.replace(/^\d+:/, '');
+    return { type: 'deb', name: name.replace(/:.*$/, ''), full: full, version: full, raw: raw };
+  }
+
   function parseLine(line) {
     line = line.replace(/\s+$/, '');
     var t = line.trim();
@@ -100,15 +168,13 @@
     // dpkg -l: "ii  php8.2-fpm  8.2.35-1~deb12u1  amd64  ..."
     var dk = /^[a-z][a-z]\s+(\S+)\s+(\S+)\s+\S+/.exec(t);
     if (dk && /^php/.test(dk[1].replace(/:.*$/, ''))) {
-      var dver = dk[2].replace(/^\d+:/, '');
-      return { type: 'deb', name: dk[1].replace(/:.*$/, ''), full: dver, version: dver, raw: t };
+      return debPackage(dk[1], dk[2], t);
     }
 
     // dpkg-query / apt list style: "php8.3-fpm/noble-updates 8.3.6-0ubuntu0.24.04.6 amd64" or "php8.3-fpm 8.3.6-0ubuntu..."
     var al = /^(php[\w.+-]*)(?:\/\S+)?\s+(\d[^\s]*)/.exec(t);
     if (al && /[~+]|ubuntu|deb\d|\bsury\b/.test(al[2])) {
-      var aver = al[2].replace(/^\d+:/, '');
-      return { type: 'deb', name: al[1], full: aver, version: aver, raw: t };
+      return debPackage(al[1], al[2], t);
     }
 
     // apk: php83-fpm-8.3.36-r0
@@ -167,11 +233,14 @@
 
   var RANK = { vulnerable: 3, unknown: 2, patched: 1 };
 
-  // GetPageSpeed builds print "Built by GetPageSpeed LLC (<version>-<release>)" in
-  // php -v (e.g. 7.1.33-42.el7, 7.4.33-41.amzn2). Returns the NVR or null.
-  function gpsBanner(text) {
-    var m = /Built by GetPageSpeed LLC \((\d+\.\d+\.\d+)-(\d[^\s()]*)\)/i.exec(text || '');
-    return m ? { version: m[1], release: m[2] } : null;
+  // A banner belongs only to the preceding PHP header. Preserve the DEB
+  // epoch for display, applying the same normalization as dpkg -l for rules.
+  function gpsBanner(line, version) {
+    var m = /^Built by GetPageSpeed LLC \(((?:\d+:)?(\d+\.\d+\.\d+)-(\d[^\s()]*))\)$/i.exec(line.trim());
+    if (!m || m[2] !== version) { return null; }
+    var deb = /^\d+\+gps\d+\+(?:ubuntu|deb)\d+\+stable\.\d+$/.test(m[3]);
+    if (!deb && /:|\+gps/.test(m[1])) { return null; }
+    return { version: version, release: m[3], full: m[1], deb: deb };
   }
 
   // ---------- engine: everything that reads one data set ----------
@@ -235,7 +304,7 @@
           return { verdict: 'patched', vendor: rule.vendor, fixedIn: st.fixed, note: rule.note || '' };
         }
         if (st.status === 'vulnerable') {
-          return { verdict: 'vulnerable', vendor: rule.vendor, fixedIn: st.fixed, note: 'PHP ' + pkg.version + ' predates the fix.', fix: fillFix(rule.fix, pkg, branch) };
+          return { verdict: 'vulnerable', vendor: rule.vendor, fixedIn: st.fixed, note: t('js.note.predates', { version: pkg.version }), fix: fillFix(rule.fix, pkg, branch) };
         }
         return { verdict: 'unknown', vendor: rule.vendor, note: rule.eol_note || '', fix: fillFix(rule.fix, pkg, branch) };
       }
@@ -265,28 +334,28 @@
       var out = { pkg: pkg, vendor: '', branch: s.branch };
       if (s.status === 'fixed') {
         out.verdict = 'patched';
-        out.note = 'PHP ' + pkg.version + ' carries the upstream fix (first fixed: ' + s.fixed + ').';
+        out.note = t('js.note.fixed_upstream', { version: pkg.version, fixed: s.fixed });
         return out;
       }
       if (s.status === 'unknown') {
         out.verdict = 'unknown';
         out.note = s.ancient
-          ? 'PHP ' + pkg.version + ' is older than every branch the advisories assessed and has had no security fixes for years. Treat it as compromised-ready and replace it.'
-          : 'Could not read a PHP version from this line.';
+          ? t('js.note.ancient', { version: pkg.version })
+          : t('js.note.unreadable');
         return out;
       }
       if (pkg.type === 'phpv') {
         out.verdict = 'unknown';
         out.note = s.status === 'eol'
-          ? 'PHP ' + s.branch + ' got no upstream fix, so this build is vulnerable unless your vendor backported it, and php -v cannot show that. Paste your package list (rpm -qa or dpkg -l) for a definite answer.'
-          : 'Upstream PHP ' + pkg.version + ' is vulnerable (fixed in ' + s.fixed + '), but distributions backport the fix without changing this number. Paste your package list (rpm -qa or dpkg -l) for a definite answer.';
+          ? t('js.note.phpv_eol', { branch: s.branch, phpv: 'php -v', rpm: 'rpm -qa', dpkg: 'dpkg -l' })
+          : t('js.note.phpv_vulnerable', { version: pkg.version, fixed: s.fixed, rpm: 'rpm -qa', dpkg: 'dpkg -l' });
         return out;
       }
       out.verdict = 'unknown';
       out.note = (s.status === 'eol'
-        ? 'PHP ' + s.branch + ' got no upstream release with the fix.'
-        : 'Upstream ' + pkg.version + ' predates the fix (' + s.fixed + ').') +
-        ' This package comes from a vendor we have no rule for yet, so only its changelog can say whether the fix was backported: rpm -q --changelog ' + pkg.name + ' | grep -E "' + campaignOf(DATA, 'changelog_grep') + '" (or apt changelog ' + pkg.name + ').';
+        ? t('js.note.eol', { branch: s.branch })
+        : t('js.note.upstream_predates', { version: pkg.version, fixed: s.fixed })) +
+        ' ' + t('js.note.no_rule', { rpm: 'rpm -q --changelog ' + pkg.name + ' | grep -E "' + campaignOf(DATA, 'changelog_grep') + '"', apt: 'apt changelog ' + pkg.name });
       out.fix = genericFix(pkg);
       return out;
     }
@@ -297,9 +366,16 @@
     // keep the stricter verdict. Returns null when no GetPageSpeed rule applies.
     function judgeGpsBanner(banner, phpvPkg) {
       var u = upstreamOf(banner.version);
+      if (banner.deb) {
+        var deb = judge(debPackage('php' + u.branch + '-cli', banner.full, phpvPkg.raw));
+        deb.pkg = { type: 'phpv', name: 'php', version: banner.version, release: banner.release, full: banner.full, raw: phpvPkg.raw };
+        deb.note = (deb.note ? deb.note + ' ' : '') + t('js.note.banner', { phpv: 'php -v', build: banner.full });
+        return deb;
+      }
       var nodot = u ? u.branch.replace('.', '') : '';
-      // EL8/EL9 builds exist only as software collections.
-      var shapes = /\.el(8|9)$/.test(banner.release) ? ['php' + nodot + '-php'] : ['php', 'php' + nodot + '-php'];
+      // EL8/EL9 builds are software collections, except 7.3/7.4 on EL8, which are base-name php-* (php-rpm el8plus_shape: base).
+      var el8Base = /\.el8$/.test(banner.release) && (nodot === '73' || nodot === '74');
+      var shapes = /\.el(8|9)$/.test(banner.release) && !el8Base ? ['php' + nodot + '-php'] : ['php', 'php' + nodot + '-php'];
       var best = null;
       var verdicts = {};
       for (var i = 0; i < shapes.length; i++) {
@@ -311,20 +387,25 @@
       }
       if (!best) { return null; }
       best.pkg = { type: 'phpv', name: 'php', version: banner.version, release: banner.release, full: banner.version + '-' + banner.release, raw: phpvPkg.raw };
-      best.note = (best.note ? best.note + ' ' : '') + 'Judged from the build release in the php -v banner (' + best.pkg.full + ').' +
-        (Object.keys(verdicts).length > 1 ? ' The banner cannot tell the php package from a software collection, so the stricter threshold applies.' : '');
+      best.note = (best.note ? best.note + ' ' : '') + t('js.note.banner', { phpv: 'php -v', build: best.pkg.full }) +
+        (Object.keys(verdicts).length > 1 ? ' ' + t('js.note.banner_shapes') : '');
       return best;
     }
 
     function check(text) {
       var lines = String(text || '').split(/\r?\n/);
-      var gpsBuilt = /Built by GetPageSpeed LLC/i.test(text || '');
-      var banner = gpsBanner(text);
+      var header = null;
       var families = {};
       var order = [];
       for (var i = 0; i < lines.length; i++) {
         var pkg = parseLine(lines[i]);
+        if (header && /^Built by GetPageSpeed LLC/i.test(lines[i].trim())) {
+          header.gpsBuilt = true;
+          header.banner = gpsBanner(lines[i], header.version);
+          header = null;
+        }
         if (!pkg || !isRuntime(pkg)) { continue; }
+        header = pkg.type === 'phpv' ? pkg : null;
         var key = familyKey(pkg);
         if (!families[key]) { families[key] = []; order.push(key); }
         families[key].push(pkg);
@@ -334,11 +415,11 @@
         var group = families[order[k]];
         var worst = null;
         for (var j = 0; j < group.length; j++) {
-          var r = (group[j].type === 'phpv' && banner && judgeGpsBanner(banner, group[j])) || judge(group[j]);
+          var r = (group[j].banner && judgeGpsBanner(group[j].banner, group[j])) || judge(group[j]);
           if (!worst || RANK[r.verdict] > RANK[worst.verdict]) { worst = r; }
         }
-        if (worst.pkg.type === 'phpv' && gpsBuilt && !worst.pkg.release) {
-          worst.note += ' This binary was built by GetPageSpeed: run rpm -qa \'php*-common\' to see its release.';
+        if (worst.pkg.type === 'phpv' && worst.pkg.gpsBuilt && !worst.pkg.release) {
+          worst.note += ' ' + t('js.note.gps_built', { command: "rpm -qa 'php*-common' / dpkg -l 'php*-common'" });
         }
         results.push(worst);
       }
@@ -376,12 +457,12 @@
   }
 
   var HEADLINES = {
-    vulnerable: 'Vulnerable: patch this server now',
-    unknown: 'Cannot confirm the fix',
-    patched: 'Patched against ' + campaignOf(DATA, 'name'),
-    none: 'No PHP packages found'
+    vulnerable: t('js.headline.vulnerable'),
+    unknown: t('js.headline.unknown'),
+    patched: t('js.headline.patched', { name: campaignOf(DATA, 'name') }),
+    none: t('js.headline.none')
   };
-  var LABELS = { vulnerable: 'Vulnerable', unknown: 'Unconfirmed', patched: 'Patched' };
+  var LABELS = { vulnerable: t('js.badge.vulnerable'), unknown: t('js.badge.unknown'), patched: t('js.badge.patched') };
 
   function findingItem(r) {
     var li = el('li', 'gps-p2s-finding gps-p2s-finding-' + r.verdict);
@@ -390,12 +471,12 @@
     head.appendChild(el('code', null, r.pkg.type === 'phpv' ? 'php -v: ' + (r.pkg.full || r.pkg.version) : r.pkg.name + ' ' + (r.pkg.full || r.pkg.version)));
     li.appendChild(head);
     var detail = [];
-    if (r.vendor) { detail.push(r.vendor + '.'); }
-    if (r.fixedIn) { detail.push('First fixed build: ' + r.fixedIn + '.'); }
+    if (r.vendor) { detail.push(t('js.finding.vendor', { vendor: r.vendor })); }
+    if (r.fixedIn) { detail.push(t('js.finding.fixed_in', { build: r.fixedIn })); }
     if (r.note) { detail.push(r.note); }
     if (detail.length) { li.appendChild(el('p', 'gps-p2s-finding-note', detail.join(' '))); }
     if (r.fix && r.verdict !== 'patched') {
-      li.appendChild(el('p', 'gps-p2s-finding-fixlabel', 'Fix'));
+      li.appendChild(el('p', 'gps-p2s-finding-fixlabel', t('js.finding.fix_label')));
       li.appendChild(el('pre', 'gps-p2s-code', r.fix));
     }
     return li;
@@ -435,7 +516,7 @@
     var card = el('div', 'gps-p2s-verdict gps-p2s-verdict-' + report.overall);
     card.appendChild(el('p', 'gps-p2s-verdict-title', HEADLINES[report.overall]));
     if (report.overall === 'none') {
-      card.appendChild(el('p', null, 'Paste the output of one of the commands above. The checker reads rpm, dpkg, apk and php -v output.'));
+      card.appendChild(el('p', null, t('js.result.none')));
       target.appendChild(card);
       return;
     }
@@ -443,9 +524,7 @@
     report.results.forEach(function (r) { list.appendChild(findingItem(r)); });
     card.appendChild(list);
     var after = el('p', 'gps-p2s-verdict-after');
-    after.textContent = report.overall === 'patched'
-      ? 'Restart every PHP process after patching (php-fpm, httpd, lsphp), or old workers keep running vulnerable code.'
-      : 'After upgrading, restart every PHP process (php-fpm, httpd, lsphp) and run the check again.';
+    after.textContent = report.overall === 'patched' ? t('js.result.after_patched') : t('js.result.after');
     card.appendChild(after);
     target.appendChild(card);
     if (ALSO) {
@@ -462,29 +541,29 @@
   var URL_MESSAGES = {
     vulnerable_version: function (r) {
       return r.eol
-        ? 'The site advertises PHP ' + r.version + '. Branch ' + r.branch + ' got no upstream fix, so it is exposed unless the host installed a vendor backport (GetPageSpeed for CentOS 7, Debian LTS, Ubuntu Pro, cPanel, CloudLinux and others).'
-        : 'The site advertises PHP ' + r.version + ', which predates the upstream fix (' + r.fixed_upstream + '). It is vulnerable unless the distribution backported the fix without changing the version number.';
+        ? t('js.url.vulnerable_eol', { version: r.version, branch: r.branch })
+        : t('js.url.vulnerable', { version: r.version, fixed: r.fixed_upstream });
     },
     fixed_version: function (r) {
-      return 'The site advertises PHP ' + r.version + ', which carries the upstream fix. Headers can come from a CDN or one backend only, so still check every server with the package checker.';
+      return t('js.url.fixed', { version: r.version });
     },
     unknown_version: function (r) {
-      return 'The site advertises PHP ' + r.version + ', a version the advisories do not cover. Treat it as unpatched.';
+      return t('js.url.unknown_version', { version: r.version });
     },
     hidden: function () {
-      return 'The site runs PHP but hides its version. That is good hygiene, not protection: check the server itself with the package checker.';
+      return t('js.url.hidden');
     },
     no_signal: function () {
-      return 'Nothing in the response identifies PHP. The site may not use it, or a proxy may strip the headers. Check the server itself to be sure.';
+      return t('js.url.no_signal');
     }
   };
   var URL_STATE = { vulnerable_version: 'vulnerable', fixed_version: 'patched', unknown_version: 'vulnerable', hidden: 'unknown', no_signal: 'unknown' };
   var URL_TITLES = {
-    vulnerable_version: 'Exposed version looks vulnerable',
-    fixed_version: 'Exposed version is fixed upstream',
-    unknown_version: 'Unrecognised PHP version',
-    hidden: 'PHP version hidden',
-    no_signal: 'No PHP signature found'
+    vulnerable_version: t('js.url.title.vulnerable_version'),
+    fixed_version: t('js.url.title.fixed_version'),
+    unknown_version: t('js.url.title.unknown_version'),
+    hidden: t('js.url.title.hidden'),
+    no_signal: t('js.url.title.no_signal')
   };
 
   function renderUrl(r, target) {
@@ -492,11 +571,11 @@
     target.innerHTML = '';
     var state = URL_STATE[r.verdict] || 'unknown';
     var card = el('div', 'gps-p2s-verdict gps-p2s-verdict-' + state);
-    card.appendChild(el('p', 'gps-p2s-verdict-title', URL_TITLES[r.verdict] || 'Result'));
+    card.appendChild(el('p', 'gps-p2s-verdict-title', URL_TITLES[r.verdict] || t('js.url.title.other')));
     card.appendChild(el('p', null, (URL_MESSAGES[r.verdict] || URL_MESSAGES.no_signal)(r)));
     if (r.evidence) {
       var ev = el('p', 'gps-p2s-finding-note');
-      ev.appendChild(document.createTextNode('Evidence: '));
+      ev.appendChild(document.createTextNode(t('js.url.evidence')));
       ev.appendChild(el('code', null, r.evidence));
       card.appendChild(ev);
     }
@@ -507,20 +586,20 @@
   // usually someone checking their own server: route them to the package
   // checker, which needs no inbound access and sees backports a scan cannot.
   var URL_FAIL_TITLES = {
-    unreachable: 'We could not reach that address',
-    invalid_url: 'That address cannot be scanned',
-    rate_limited: 'Too many scans right now'
+    unreachable: t('js.fail.title.unreachable'),
+    invalid_url: t('js.fail.title.invalid_url'),
+    rate_limited: t('js.fail.title.rate_limited')
   };
 
   function renderUrlFailure(code, message, target, guide) {
     var verdict = URL_FAIL_TITLES[code] ? code : 'request_failed';
     gpsTrack('result_shown', { mode: 'url', verdict: verdict });
     var card = el('div', 'gps-p2s-verdict gps-p2s-verdict-unknown gps-p2s-url-fallback');
-    card.appendChild(el('p', 'gps-p2s-verdict-title', URL_FAIL_TITLES[code] || 'Check did not run'));
+    card.appendChild(el('p', 'gps-p2s-verdict-title', URL_FAIL_TITLES[code] || t('js.fail.title.other')));
     if (message) { card.appendChild(el('p', null, message)); }
-    card.appendChild(el('p', null, 'Check the server itself instead. Run one command on it and paste the output: it works behind a firewall, nothing leaves your browser, and it sees distro backports that a scan cannot.'));
+    card.appendChild(el('p', null, t('js.fail.packages_instead')));
     var row = el('div', 'gps-p2s-row');
-    var btn = el('button', 'gps-p2s-btn gps-p2s-btn-primary gps-p2s-to-pkg', 'Check my packages instead');
+    var btn = el('button', 'gps-p2s-btn gps-p2s-btn-primary gps-p2s-to-pkg', t('js.fail.button'));
     btn.type = 'button';
     btn.addEventListener('click', function () {
       gpsTrack('cta_click', { cta_target: 'pkg-checker-fallback' });
@@ -591,8 +670,9 @@
         e.preventDefault();
         gpsTrack('tool_run', { mode: 'url' });
         var btn = urlForm.querySelector('button[type="submit"]');
+        var idle = btn.textContent;
         btn.disabled = true;
-        btn.textContent = 'Checking…';
+        btn.textContent = t('js.url.checking');
         urlOut.innerHTML = '';
         window.gpsScanJob.fetch(urlForm.getAttribute('data-endpoint') + (urlForm.getAttribute('data-endpoint').indexOf('?') === -1 ? '?' : '&') + 'url=' + encodeURIComponent(urlInput.value.trim()), { headers: { Accept: 'application/json' } })
           .then(function (r) {
@@ -603,11 +683,11 @@
             renderUrl(r.body, urlOut);
           })
           .catch(function () {
-            renderUrlFailure('request_failed', 'The request failed. Check your connection and try again.', urlOut, urlForm.getAttribute('data-guide'));
+            renderUrlFailure('request_failed', t('js.fail.network'), urlOut, urlForm.getAttribute('data-guide'));
           })
           .then(function () {
             btn.disabled = false;
-            btn.textContent = 'Check site';
+            btn.textContent = idle;
             urlOut.focus();
           });
       });
